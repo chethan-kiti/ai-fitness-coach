@@ -66,7 +66,7 @@ const ACT = {sedentary:1.2, light:1.375, moderate:1.55, very:1.725};
 const MODEL = 'claude-sonnet-5-5';
 
 // ---------- state ----------
-const S = Object.assign({profile:null, plan:null, logs:{}, weights:[], workoutsDone:[], sets:{}, apiKey:'', chat:[]},
+const S = Object.assign({profile:null, plan:null, logs:{}, weights:[], workoutsDone:[], sets:{}, provider:'claude', geminiKey:'', geminiModel:'gemini-2.5-flash', apiKey:'', chat:[]},
   JSON.parse(localStorage.getItem('fc_state') || '{}'));
 const save = () => localStorage.setItem('fc_state', JSON.stringify(S));
 const $ = s => document.querySelector(s);
@@ -115,7 +115,22 @@ const dayLog = d => S.logs[d || today()] || [];
 const sum = (a, k) => a.reduce((s, x) => s + (+x[k] || 0), 0);
 
 // ---------- AI ----------
-async function claude(messages, system, max = 1500) {
+const claude = (m, s, x) => S.provider === 'gemini' ? geminiCall(m, s, x) : claudeCall(m, s, x); // used by coach, plans, photo
+async function geminiCall(messages, system, max = 1500) {
+  if (!S.geminiKey) throw new Error('Add your Google Gemini API key in the Profile tab first.');
+  const contents = messages.map(m => ({role: m.role === 'assistant' ? 'model' : 'user',
+    parts: typeof m.content === 'string' ? [{text:m.content}] : m.content.map(c => c.type === 'image'
+      ? {inlineData:{mimeType:c.source.media_type, data:c.source.data}} : {text:c.text})}));
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.geminiModel || 'gemini-2.5-flash')}:generateContent`, {
+    method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':S.geminiKey},
+    body: JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents, generationConfig:{maxOutputTokens:max}})});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error?.message || 'Gemini API error ' + r.status);
+  const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+  if (!t) throw new Error('Gemini returned no text (' + (j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'unknown') + ').');
+  return t;
+}
+async function claudeCall(messages, system, max = 1500) {
   if (!S.apiKey) throw new Error('Add your Anthropic API key in the Profile tab first.');
   const r = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{
     'content-type':'application/json','x-api-key':S.apiKey,'anthropic-version':'2023-06-01',
@@ -275,8 +290,11 @@ function vProfile() {
   const p = S.profile, t = targets(p);
   return `<h1>Profile</h1><div class="card"><p>${p.age}y · ${p.height} cm · ${p.weight} kg · goal: ${p.goal}</p><p class="mut">Maintenance ${t.tdee} kcal → target ${t.cal} kcal/day</p>
   <button class="sec" data-act="edit">Edit profile & rebuild plans</button></div>
-  <div class="card"><b>AI features</b><p class="mut">Add your Anthropic API key to enable the coach, AI diet plans and photo estimates. It's stored only in this browser and sent only to api.anthropic.com. Fine for personal use — don't share a deployed copy with your key in it.</p>
-  <input id="key" type="password" placeholder="sk-ant-..." value="${esc(S.apiKey)}"><button style="margin-top:8px" data-act="savekey">Save key</button></div>
+  <div class="card"><b>AI features</b><p class="mut">Pick a provider and add its API key to enable the coach, AI diet plans and photo estimates. Keys are stored only in this browser and sent only to that provider (Anthropic or Google).</p>
+  <label>Provider</label><select id="prov"><option value="claude" ${S.provider!=='gemini'?'selected':''}>Claude (Anthropic)</option><option value="gemini" ${S.provider==='gemini'?'selected':''}>Gemini (Google)</option></select>
+  <label>Anthropic API key</label><input id="key" type="password" placeholder="sk-ant-..." value="${esc(S.apiKey)}">
+  <label>Gemini API key (from aistudio.google.com/apikey)</label><input id="gkey" type="password" placeholder="AIza..." value="${esc(S.geminiKey)}">
+  <label>Gemini model</label><input id="gmodel" value="${esc(S.geminiModel)}"><button style="margin-top:10px" data-act="savekey">Save</button></div>
   <div class="card"><button class="sec" data-act="reset">Erase all data</button></div>`;
 }
 
@@ -299,7 +317,7 @@ document.addEventListener('click', async e => {
   else if (a === 'eat') { const m = S.plan.days[planDay].meals.find(x => x.type === b.dataset.t); addLog({name:m.name, cal:m.cal, p:m.p, c:m.c, f:m.f}); alert('Logged to today.'); }
   else if (a === 'regen') { S.plan = buildPlan(S.profile); ui.msg = ''; save(); }
   else if (a === 'aiplan') return aiPlan();
-  else if (a === 'savekey') { S.apiKey = $('#key').value.trim(); save(); alert('Saved.'); return; }
+  else if (a === 'savekey') { S.apiKey = $('#key').value.trim(); S.geminiKey = $('#gkey').value.trim(); S.geminiModel = $('#gmodel').value.trim() || 'gemini-2.5-flash'; S.provider = $('#prov').value; save(); alert('Saved.'); return; }
   else if (a === 'edit') ui.editing = true;
   else if (a === 'reset') { if (confirm('Erase everything on this device?')) { localStorage.removeItem('fc_state'); location.reload(); return; } }
   render();
