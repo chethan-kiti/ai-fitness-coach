@@ -66,8 +66,9 @@ const ACT = {sedentary:1.2, light:1.375, moderate:1.55, very:1.725};
 const MODEL = 'claude-sonnet-5-5';
 
 // ---------- state ----------
-const S = Object.assign({profile:null, plan:null, logs:{}, weights:[], workoutsDone:[], sets:{}, provider:'claude', geminiKey:'', geminiModel:'gemini-2.5-flash', apiKey:'', chat:[]},
+const S = Object.assign({profile:null, plan:null, logs:{}, weights:[], workoutsDone:[], sets:{}, provider:'gemini', geminiKey:'', geminiModel:'gemini-3.5-flash-lite', apiKey:'', chat:[]},
   JSON.parse(localStorage.getItem('fc_state') || '{}'));
+if (S.geminiModel === 'gemini-2.5-flash') S.geminiModel = 'gemini-3.5-flash-lite';
 const save = () => localStorage.setItem('fc_state', JSON.stringify(S));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -121,7 +122,7 @@ async function geminiCall(messages, system, max = 1500) {
   const contents = messages.map(m => ({role: m.role === 'assistant' ? 'model' : 'user',
     parts: typeof m.content === 'string' ? [{text:m.content}] : m.content.map(c => c.type === 'image'
       ? {inlineData:{mimeType:c.source.media_type, data:c.source.data}} : {text:c.text})}));
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.geminiModel || 'gemini-2.5-flash')}:generateContent`, {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.geminiModel || 'gemini-3.5-flash-lite')}:generateContent`, {
     method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':S.geminiKey},
     body: JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents, generationConfig:{maxOutputTokens:max}})});
   const j = await r.json();
@@ -317,7 +318,7 @@ document.addEventListener('click', async e => {
   else if (a === 'eat') { const m = S.plan.days[planDay].meals.find(x => x.type === b.dataset.t); addLog({name:m.name, cal:m.cal, p:m.p, c:m.c, f:m.f}); alert('Logged to today.'); }
   else if (a === 'regen') { S.plan = buildPlan(S.profile); ui.msg = ''; save(); }
   else if (a === 'aiplan') return aiPlan();
-  else if (a === 'savekey') { S.apiKey = $('#key').value.trim(); S.geminiKey = $('#gkey').value.trim(); S.geminiModel = $('#gmodel').value.trim() || 'gemini-2.5-flash'; S.provider = $('#prov').value; save(); alert('Saved.'); return; }
+  else if (a === 'savekey') { S.apiKey = $('#key').value.trim(); S.geminiKey = $('#gkey').value.trim(); S.geminiModel = $('#gmodel').value.trim() || 'gemini-3.5-flash-lite'; S.provider = $('#prov').value; save(); alert('Saved.'); return; }
   else if (a === 'edit') ui.editing = true;
   else if (a === 'reset') { if (confirm('Erase everything on this device?')) { localStorage.removeItem('fc_state'); location.reload(); return; } }
   render();
