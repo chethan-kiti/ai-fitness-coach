@@ -295,7 +295,8 @@ function vProfile() {
   <label>Provider</label><select id="prov"><option value="claude" ${S.provider!=='gemini'?'selected':''}>Claude (Anthropic)</option><option value="gemini" ${S.provider==='gemini'?'selected':''}>Gemini (Google)</option></select>
   <label>Anthropic API key</label><input id="key" type="password" placeholder="sk-ant-..." value="${esc(S.apiKey)}">
   <label>Gemini API key (from aistudio.google.com/apikey)</label><input id="gkey" type="password" placeholder="AIza..." value="${esc(S.geminiKey)}">
-  <label>Gemini model</label><input id="gmodel" value="${esc(S.geminiModel)}"><button style="margin-top:10px" data-act="savekey">Save</button></div>
+  <label>Gemini model</label><input id="gmodel" value="${esc(S.geminiModel)}"><div class="row" style="margin-top:10px"><button data-act="savekey">Save</button><button class="sec" data-act="setuplink">Copy setup link</button></div>
+  <p class="mut">Setup link: open it on another device of yours to copy these AI settings there automatically. It contains your key — don't share it.</p></div>
   <div class="card"><button class="sec" data-act="reset">Erase all data</button></div>`;
 }
 
@@ -308,6 +309,14 @@ document.addEventListener('click', async e => {
   else if (a === 'pick') { const f = FOODS[+b.dataset.n]; addLog({name:`${f[0]} (${f[1]})`, cal:f[2], p:f[3], c:f[4], f:f[5]}); }
   else if (a === 'addset') { const arr = S.sets[today()][b.dataset.ex]; arr.push(['', '']); save(); }
   else if (a === 'wfinish') { if (!S.workoutsDone.includes(today())) S.workoutsDone.push(today()); save(); }
+  else if (a === 'setuplink') {
+    if (!S.geminiKey && !S.apiKey) return alert('Save an API key first.');
+    const pack = btoa(JSON.stringify({provider:S.provider, geminiKey:S.geminiKey, geminiModel:S.geminiModel, apiKey:S.apiKey}));
+    const link = location.origin + location.pathname + '#setup=' + encodeURIComponent(pack);
+    try { await navigator.clipboard.writeText(link); alert('Setup link copied. Open it on your other device, then delete it from your messages/notes.'); }
+    catch { prompt('Copy this setup link:', link); }
+    return;
+  }
   else if (a === 'online') return onlineSearch();
   else if (a === 'addon') { const o = ui.online[i], g = Math.max(1, +$('#g' + i).value || 100), k = g / 100;
     addLog({name:`${o.name} (${g} g)`, cal:Math.round(o.cal*k), p:Math.round(o.p*k), c:Math.round(o.c*k), f:Math.round(o.f*k)}); ui.online = null; }
@@ -391,6 +400,15 @@ function shrink(file) {
     const s = Math.min(1, 1024 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     res(c.toDataURL('image/jpeg', .8).split(',')[1]); }; img.onerror = rej; img.src = URL.createObjectURL(file); });
+}
+// Import AI settings from a setup link (#setup=...), then wipe the hash so the key isn't left in the address bar/history
+if (location.hash.startsWith('#setup=')) {
+  try {
+    const d = JSON.parse(atob(decodeURIComponent(location.hash.slice(7))));
+    for (const k of ['provider', 'geminiKey', 'geminiModel', 'apiKey']) if (typeof d[k] === 'string' && d[k]) S[k] = d[k];
+    save(); setTimeout(() => alert('AI settings imported.'), 300);
+  } catch {}
+  history.replaceState(null, '', location.pathname + location.search);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
