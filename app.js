@@ -295,6 +295,7 @@ function vProfile() {
   <label>Provider</label><select id="prov"><option value="claude" ${S.provider!=='gemini'?'selected':''}>Claude (Anthropic)</option><option value="gemini" ${S.provider==='gemini'?'selected':''}>Gemini (Google)</option></select>
   <label>Anthropic API key</label><input id="key" type="password" placeholder="sk-ant-..." value="${esc(S.apiKey)}">
   <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="display:block;margin-top:10px"><button type="button" class="sec" style="width:100%">🔑 Get a free Gemini API key ↗</button></a>
+  <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener" style="display:block;margin-top:8px"><button type="button" class="sec" style="width:100%">🗝️ Manage my API keys ↗</button></a>
   <label>Gemini API key</label><input id="gkey" type="password" placeholder="AIza..." value="${esc(S.geminiKey)}">
   <label>Gemini model</label><input id="gmodel" value="${esc(S.geminiModel)}"><div class="row" style="margin-top:10px"><button data-act="savekey">Save</button><button class="sec" data-act="setuplink">Copy setup link</button></div>
   <p class="mut">Setup link: open it on another device of yours to copy these AI settings there automatically. It contains your key — don't share it.</p></div>
